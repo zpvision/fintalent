@@ -43,6 +43,10 @@ func (h *Handler) analyticsRoute(w http.ResponseWriter, r *http.Request, course,
 		h.analyticsSettingsRoute(w, r, course, actor)
 		return
 	}
+	if section == "free-previews" {
+		h.freePreviewAnalytics(w, r, course, actor)
+		return
+	}
 	if len(path) > 2 {
 		fail(w, 404, "Раздел аналитики не найден")
 		return

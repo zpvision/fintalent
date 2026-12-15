@@ -409,6 +409,9 @@ func (h *Handler) publishProgramDraft(r *http.Request, tx *sql.Tx, course, actor
 	if err = validateVersionReferences(ctx, tx, d.Program); err != nil {
 		return nil, err
 	}
+	if err = checkPreviewDraft(ctx, tx, d.VersionID, d.Program); err != nil {
+		return nil, err
+	}
 	ready := CheckReadiness(d.Program)
 	if len(ready.Blockers) > 0 {
 		return nil, inputError{strings.Join(ready.Blockers, ". ")}

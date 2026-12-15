@@ -98,6 +98,13 @@ func requestSecurity(next http.Handler) http.Handler {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			w.Header().Set("Cache-Control", "no-store")
 		}
+		if strings.HasPrefix(r.URL.Path, "/api/public/course-previews/") || strings.HasPrefix(r.URL.Path, "/course-preview/") {
+			if !limiter.allow("course-preview:"+requestClientIP(r), 240, time.Now()) {
+				w.Header().Set("Retry-After", "60")
+				http.Error(w, "Слишком много запросов", http.StatusTooManyRequests)
+				return
+			}
+		}
 		if r.Method == http.MethodGet && r.URL.Path == "/api/public/feedback/challenge" && !limiter.allow("feedback-challenge:"+requestClientIP(r), 20, time.Now()) {
 			w.Header().Set("Retry-After", "60")
 			writeJSON(w, http.StatusTooManyRequests, "Слишком много запросов. Повторите позже")

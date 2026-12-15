@@ -68,6 +68,9 @@ func (h *Handler) saveVersionDraft(ctx context.Context, course, version, actor i
 	if err = validateVersionReferences(ctx, tx, in.Program); err != nil {
 		return nil, err
 	}
+	if err = checkPreviewDraft(ctx, tx, version, in.Program); err != nil {
+		return nil, err
+	}
 	if err = seedVersionTests(ctx, tx, &in, false); err != nil {
 		return nil, err
 	}

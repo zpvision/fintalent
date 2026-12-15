@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { apiClient } from '../../api/client'
 import CourseTariffEditor from './CourseTariffEditor'
 import CourseTariffs from './CourseTariffs'
 import Icon from '../../components/Icon'
@@ -8,6 +10,18 @@ import IconSelect from '../../components/IconSelect'
 import { money, benefitColors, selectedCourseFeatures, courseFeatureItems, CourseBonuses } from './shared'
 
 export default function CoursePricingStep({ value, update, meta, item, remove, moveItem }) {
+  const [previewSettings, setPreviewSettings] = useState(null)
+  useEffect(() => {
+    if (!value.id || !value.published_at) return
+    const controller = new AbortController()
+    apiClient.get(`/api/academy/courses/${value.id}/free-previews`, { signal: controller.signal }).then(setPreviewSettings).catch(() => {})
+    return () => controller.abort()
+  }, [value.id, value.published_at])
+  const previews = previewSettings?.lessons || []
+  const switchingPrice = previews.length > 0 && value.pricing_mode !== previewSettings.pricing_mode
+  const tariffIDs = new Set((value.tariffs || []).map(tariff => tariff.id))
+  const removedLastTariff = !switchingPrice && value.pricing_mode === 'tariffs' &&
+    previews.some(lesson => lesson.tariff_ids.length && lesson.tariff_ids.every(id => !tariffIDs.has(id)))
   const discounted = value.old_price > value.price
   const discount = discounted ? Math.round((1 - value.price / value.old_price) * 100) : 0
   const invalidOldPrice = value.old_price != null && !discounted
@@ -22,6 +36,8 @@ export default function CoursePricingStep({ value, update, meta, item, remove, m
   }
   return <div className="course-pricing-layout">
     <div className="course-pricing-settings">
+      {switchingPrice && <p className="course-notice">{value.pricing_mode === 'tariffs' ? 'После сохранения выберите тарифы для ознакомительных уроков в Академии. До этого уроки будут скрыты с лендинга.' : 'После сохранения ознакомительные уроки будут доступны для всего курса, а привязки к тарифам будут удалены.'}</p>}
+      {removedLastTariff && <p className="course-notice">После удаления последнего связанного тарифа ознакомительный доступ к этому уроку будет отключён.</p>}
       <section className="course-pricing-section"><header><i><Icon name="calculator" /></i><div><h3>Цена вашего курса</h3><p>Выберите одну цену или предложите участникам несколько тарифов.</p></div></header>
         <CourseTariffEditor {...{ value, update, item, remove, moveItem }} />
         {value.pricing_mode !== 'tariffs' && <><div className="course-form-grid">

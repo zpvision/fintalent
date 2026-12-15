@@ -3,7 +3,7 @@ import Icon from '../../components/Icon'
 import { LessonTypeIcon, lessonTypeInfo } from './CourseLessonType'
 import { duration } from './shared'
 
-export default function CourseProgram({ modules }) {
+export default function CourseProgram({ modules, freePreview }) {
   const [open, setOpen] = useState(() => new Set(modules.length ? [0] : []))
   const lessons = modules.flatMap(m => m.lessons)
   const expanded = modules.length > 0 && open.size === modules.length
@@ -16,5 +16,6 @@ export default function CourseProgram({ modules }) {
       <div className="cp-module-content">{m.description && <p className="cp-module-description">{m.description}</p>}<ol className="cp-lessons">{m.lessons.map((l, j) => <li key={l.id || j}><span className="cp-lesson-marker" aria-hidden="true"><i><LessonTypeIcon icon={lessonTypeInfo(l).icon} /></i><small>{i + 1}.{j + 1}</small></span><div className="cp-lesson-copy"><div className="cp-lesson-heading"><strong>{l.title}</strong><span className="cp-lesson-duration"><Icon name="clock" />{duration(l.duration_minutes)}</span></div>{l.description && <p>{l.description}</p>}<span className="cp-lesson-type">{lessonTypeInfo(l).name}</span></div></li>)}</ol>{!m.lessons.length && <p className="course-muted">Уроки появятся здесь после добавления автором.</p>}</div>
     </details>)}</div>
     {!modules.length && <div className="cp-empty"><Icon name="book" /><p>Автор пока готовит программу курса.</p></div>}
+    {freePreview}
   </section>
 }

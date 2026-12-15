@@ -22,7 +22,7 @@ const lesson = () => ({ id: 0, title: '', description: '', duration_minutes: 0, 
 
 export default function CourseEditor() {
   const { id } = useParams(), navigate = useNavigate(), creation = useRef(null)
-  const [value, setValue] = useState(null), [meta, setMeta] = useState({ categories: [] }), [step, setStep] = useState(0), [error, setError] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false), [saved, setSaved] = useState(''), [crop, setCrop] = useState(null), [coverSource, setCoverSource] = useState(null)
+  const [value, setValue] = useState(null), [meta, setMeta] = useState({ categories: [] }), [step, setStep] = useState(() => new URLSearchParams(location.search).get('step') === 'pricing' ? 4 : 0), [error, setError] = useState(''), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false), [saved, setSaved] = useState(''), [crop, setCrop] = useState(null), [coverSource, setCoverSource] = useState(null)
   usePageStyles([...styles, '/static/wizard-step-progress.css', '/static/profimarket-product.css?v=3', '/static/course-editor-theme.css?v=1'])
   useDocumentPage({ title: 'Создание курса — FinTalent' })
   useEffect(() => {

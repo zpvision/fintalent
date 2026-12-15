@@ -37,8 +37,13 @@ func newProgramRevisionFixture(t *testing.T, legacy ...bool) academyFocusedFixtu
 	configureProgramRevisionTestDatabase(t)
 	if len(legacy) > 0 && legacy[0] {
 		original := academyProgramRevisionsSchema
+		freePreviews := academyFreePreviewsSchema
 		academyProgramRevisionsSchema = ""
-		defer func() { academyProgramRevisionsSchema = original }()
+		academyFreePreviewsSchema = ""
+		defer func() {
+			academyProgramRevisionsSchema = original
+			academyFreePreviewsSchema = freePreviews
+		}()
 	}
 	return newAcademyFocusedFixture(t)
 }

@@ -260,6 +260,9 @@ func (h *Handler) action(ctx context.Context, course, user int64, a Action) (*Pr
 		if e = validateVersionReferences(ctx, tx, *p); e != nil {
 			return nil, e
 		}
+		if e = checkPreviewDraft(ctx, tx, a.VersionID, *p); e != nil {
+			return nil, e
+		}
 		p.Revision = rev + 1
 		d := &VersionDraft{VersionID: a.VersionID, Program: *p, Tests: draftTests}
 		if e = seedVersionTests(ctx, tx, d, false); e != nil {

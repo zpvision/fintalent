@@ -62,6 +62,9 @@ func saveTariffs(ctx context.Context, tx *sql.Tx, courseID int64, v *Input) erro
 	if v.PricingMode == "" {
 		return nil
 	}
+	if _, err := tx.ExecContext(ctx, "UPDATE courses SET pricing_mode=$2 WHERE id=$1", courseID, v.PricingMode); err != nil {
+		return err
+	}
 	if v.Tariffs != nil {
 		if _, err := tx.ExecContext(ctx, "UPDATE course_tariffs SET recommended=FALSE WHERE course_id=$1", courseID); err != nil {
 			return err
@@ -78,6 +81,5 @@ func saveTariffs(ctx context.Context, tx *sql.Tx, courseID int64, v *Input) erro
 			return err
 		}
 	}
-	_, err := tx.ExecContext(ctx, "UPDATE courses SET pricing_mode=$2 WHERE id=$1", courseID, v.PricingMode)
-	return err
+	return nil
 }

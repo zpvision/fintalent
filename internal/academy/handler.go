@@ -20,12 +20,13 @@ type Handler struct {
 	root           string
 	base           string
 	analyticsSlots chan struct{}
+	previewStreams chan struct{}
 	admin          func(*http.Request) (AdminPrincipal, error)
 	paidInvitation PaidInvitationEnqueuer
 }
 
 func New(db *sql.DB, user func(*http.Request) (int64, error), gate func(http.HandlerFunc) http.HandlerFunc, root string) *Handler {
-	return &Handler{db: db, user: user, gate: gate, root: root, base: "https://fintalent.ru", analyticsSlots: make(chan struct{}, 2)}
+	return &Handler{db: db, user: user, gate: gate, root: root, base: "https://fintalent.ru", analyticsSlots: make(chan struct{}, 2), previewStreams: make(chan struct{}, 32)}
 }
 
 type inputError struct{ message string }
@@ -74,6 +75,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 func (h *Handler) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/public/course-previews/by-course/{slug}", h.publicPreviewList)
+	mux.HandleFunc("GET /api/public/course-previews/{id}", h.publicPreviewDetail)
+	mux.HandleFunc("GET /api/public/course-previews/{id}/media/{asset}", h.publicPreviewMedia)
+	mux.HandleFunc("POST /api/public/course-previews/{id}/events", h.recordFreePreviewEvent)
 	mux.HandleFunc("/api/academy/courses/", h.gate(h.route))
 	mux.HandleFunc("/api/admin/academy", h.administration)
 	mux.HandleFunc("/api/admin/academy/", h.administration)
@@ -162,6 +167,14 @@ func (h *Handler) route(w http.ResponseWriter, r *http.Request) {
 	}
 	if action == "versions" {
 		h.versionRoute(w, r, course, user, parts[2:])
+		return
+	}
+	if action == "free-previews" && len(parts) == 2 {
+		h.previewSettings(w, r, course, user)
+		return
+	}
+	if action == "free-previews" && len(parts) == 3 && parts[2] == "validate-videos" {
+		validatePreviewVideos(w, r)
 		return
 	}
 	if oneOf(action, "modules", "lessons", "blocks") {

@@ -40,6 +40,7 @@ import CourseAccessGate from './components/CourseAccessGate'
 import CoursesPage from './pages/courses/CoursesPage'
 import CourseEditor from './pages/courses/CourseEditor'
 import CourseView from './pages/courses/CourseView'
+import CourseFreePreview from './pages/courses/CourseFreePreview.jsx'
 import AcademyPage from './pages/academy/AcademyPage'
 import AcademyStudents from './pages/academy/AcademyStudents'
 import AcademyReviews from './pages/academy/AcademyReviews'
@@ -59,7 +60,7 @@ const reactPaths = [
  '/profile/courses/:id/academy/communications', '/profile/courses/:id/academy/automations', '/profile/academy/notifications', '/academy/unsubscribe/:token',
  '/profile/courses/:id/academy/reviews',
  '/profile/learning', '/profile/learning/:enrollmentId', '/profile/courses/:id/academy/students', '/profile/courses/:id/academy/room/:versionId',
-  '/profile/courses/:id/academy', '/courses', '/courses/:slug', '/profile/courses', '/profile/courses/create', '/profile/courses/:id/edit', '/profile/courses/:id/preview',
+  '/profile/courses/:id/academy', '/courses', '/courses/:slug', '/course-preview/:id', '/profile/courses', '/profile/courses/create', '/profile/courses/:id/edit', '/profile/courses/:id/preview',
   '/', '/login', '/register', '/forgot-password', '/profile-purpose', '/vacancies', '/vacancies/view', '/vacancies/create',
   '/profiles', '/profiles/view/:id', '/profiles/create', '/resumes', '/resume/view/:id', '/resume/create', '/marketplace', '/marketplace/create-test',
   '/accounting-companies', '/accounting-companies/view', '/accounting-companies/passport', '/accounting-companies/create',
@@ -167,6 +168,7 @@ export default function App() {
   return (
     <><ReactNavigationBridge /><Routes>
       <Route path="/courses" element={<CourseAccessGate><CoursesPage /></CourseAccessGate>} />
+      <Route path="/course-preview/:id" element={<CourseFreePreview />} />
       <Route path="/courses/:slug" element={<CourseAccessGate><CourseView /></CourseAccessGate>} />
       <Route path="/profile/courses" element={<CourseAccessGate><CoursesPage mine /></CourseAccessGate>} />
       <Route path="/profile/courses/create" element={<CourseAccessGate><CourseEditor /></CourseAccessGate>} />

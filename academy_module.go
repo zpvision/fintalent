@@ -52,6 +52,9 @@ var academyProgramRevisionsSchema string
 //go:embed migrations/094_academy_default_automations.sql
 var academyDefaultAutomationsSchema string
 
+//go:embed migrations/097_academy_free_previews.sql
+var academyFreePreviewsSchema string
+
 func prepareAcademyDatabase(ctx context.Context) error {
 	defer startupTimer("database.prepareAcademyDatabase")()
 	doneScript := startupTimer("database.academy.schema")
@@ -129,6 +132,10 @@ func prepareAcademyDatabase(ctx context.Context) error {
 	doneScript = startupTimer("database.academy.default_automations")
 	_, err = db.ExecContext(ctx, academyDefaultAutomationsSchema)
 	doneScript()
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, academyFreePreviewsSchema)
 	return err
 }
 func academyStorageRoot() string {
@@ -162,6 +169,7 @@ func registerAcademyRoutes(gate func(http.HandlerFunc) http.HandlerFunc) func(ht
 	h.SetAdminResolver(resolveAcademyAdministrator)
 	h.SetPaidInvitationEnqueuer(enqueueAcademyPaidInvitation)
 	h.Register(http.DefaultServeMux)
+	http.HandleFunc("GET /course-preview/{id}", h.PublicPreviewPage(serveReactPreviewPage))
 	http.HandleFunc("/academy/unsubscribe/", serveFrontendPage("static/courses-unavailable.html"))
 	http.HandleFunc("/profile/academy/notifications", gate(serveFrontendPage("static/courses-unavailable.html")))
 	http.HandleFunc("/profile/academy", gate(serveFrontendPage("static/courses-unavailable.html")))

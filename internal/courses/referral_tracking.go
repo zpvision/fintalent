@@ -48,6 +48,18 @@ func lockReferralGuest(ctx context.Context, tx *sql.Tx, r *http.Request) (hash, 
 	return
 }
 
+// FreePreviewGuest reuses the same browser identity and account binding as
+// referrals. Creating this identity alone never assigns a referral source.
+func FreePreviewGuest(ctx context.Context, tx *sql.Tx, r *http.Request) (hash string, cookie func(http.ResponseWriter), err error) {
+	hash, token, claimed, err := lockReferralGuest(ctx, tx, r)
+	if claimed {
+		hash = ""
+	}
+	return hash, func(w http.ResponseWriter) { visitorCookie(w, r, token) }, err
+}
+
+func IsCoursePreviewBot(r *http.Request) bool { return isPreviewBot(r) }
+
 func isPreviewBot(r *http.Request) bool {
 	ua := strings.ToLower(r.UserAgent())
 	for _, s := range []string{"bot", "spider", "crawler", "facebookexternalhit", "slack-imgproxy", "vkshare"} {

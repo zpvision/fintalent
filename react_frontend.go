@@ -8,6 +8,32 @@ import (
 
 const reactFrontendIndex = "static/react/index.html"
 
+func serveReactPreviewPage(w http.ResponseWriter, r *http.Request, metadata string, status int) {
+	content, err := os.ReadFile(reactFrontendIndex)
+	if reactFrontendDisabled() || err != nil {
+		http.Error(w, "Этот ознакомительный урок больше недоступен", http.StatusServiceUnavailable)
+		return
+	}
+	page := string(injectErrorCollector(content))
+	if start := strings.Index(page, "<title>"); start >= 0 {
+		if end := strings.Index(page[start:], "</title>"); end >= 0 {
+			page = page[:start] + page[start+end+len("</title>"):]
+		}
+	}
+	if start := strings.Index(page, `<meta name="description"`); start >= 0 {
+		if end := strings.IndexByte(page[start:], '>'); end >= 0 {
+			page = page[:start] + page[start+end+1:]
+		}
+	}
+	page = strings.Replace(page, "</head>", metadata+"</head>", 1)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("X-FinTalent-Frontend", "react")
+	w.WriteHeader(status)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write([]byte(page))
+	}
+}
+
 func serveFrontendPage(legacyFilename string) http.HandlerFunc {
 	legacyHandler := servePage(legacyFilename)
 	return func(w http.ResponseWriter, r *http.Request) {
