@@ -27,17 +27,16 @@ func captureAcademyTest(ctx context.Context, q queryer, version, owner int64) (c
 	return out, err
 }
 
-func changedTestSources(ctx context.Context, tx *sql.Tx, d *VersionDraft) (int, error) {
+func changedTestSources(ctx context.Context, tx *sql.Tx, d *VersionDraft) ([]draftChange, error) {
 	var raw []byte
-	var owner int64
-	if err := tx.QueryRowContext(ctx, `SELECT v.content,c.owner_id FROM academy_current_program_versions v JOIN academy_course_programs p ON p.id=v.program_id JOIN courses c ON c.id=p.course_id WHERE v.id=$1`, d.VersionID).Scan(&raw, &owner); err != nil {
-		return 0, err
+	if err := tx.QueryRowContext(ctx, `SELECT content FROM academy_current_program_versions WHERE id=$1`, d.VersionID).Scan(&raw); err != nil {
+		return nil, err
 	}
 	var published Program
 	if err := json.Unmarshal(raw, &published); err != nil {
-		return 0, err
+		return nil, err
 	}
-	count := 0
+	var changes []draftChange
 	for _, m := range learningProgram(d.Program).Modules {
 		for _, l := range m.Lessons {
 			for _, b := range l.Blocks {
@@ -45,25 +44,25 @@ func changedTestSources(ctx context.Context, tx *sql.Tx, d *VersionDraft) (int, 
 					continue
 				}
 				live, ok := d.Tests[b.Key]
-				if !ok {
-					count++
-					continue
+				var old capturedAcademyTest
+				var err error
+				if ok {
+					old, err = publishedTestSource(ctx, tx, d.VersionID, published.PublicationID, l.Key, b.Key, live.VersionID)
 				}
-				old, err := publishedTestSource(ctx, tx, d.VersionID, published.PublicationID, l.Key, b.Key, live.VersionID)
-				if err == sql.ErrNoRows || err == ErrAssessmentUnprepared {
-					count++
-					continue
+				if err != nil && err != sql.ErrNoRows && err != ErrAssessmentUnprepared {
+					return nil, err
 				}
-				if err != nil {
-					return 0, err
-				}
-				if live.Title != old.Title || !reflect.DeepEqual(live.Questions, old.Questions) {
-					count++
+				if !ok || err != nil || live.Title != old.Title || !reflect.DeepEqual(live.Questions, old.Questions) {
+					title := live.Title
+					if title == "" {
+						title = b.Data.Title
+					}
+					changes = append(changes, draftChange{Key: b.Key, Kind: "test", Title: title, Module: m.Title, Lesson: l.Title, Actions: []string{"edited"}})
 				}
 			}
 		}
 	}
-	return count, nil
+	return changes, nil
 }
 
 func seedVersionTests(ctx context.Context, tx *sql.Tx, d *VersionDraft, force bool) error {

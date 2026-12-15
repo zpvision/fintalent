@@ -267,7 +267,7 @@ func publicationPlan(r *http.Request, tx *sql.Tx, course int64, d *VersionDraft)
 	changes := programChanges(before, d.Program)
 	grading, err := testGradingChanged(r.Context(), tx, d, before.PublicationID)
 	changes.RequirementsChanged = changes.RequirementsChanged || grading
-	return map[string]any{"revision": d.Revision, "changes": changes, "changed_tests": changed, "cohorts": cohorts, "students": students, "unique_students": unique, "readiness": CheckReadiness(d.Program)}, err
+	return map[string]any{"revision": d.Revision, "changes": changes, "draft_changes": append(describeProgramDraft(before, d.Program), changed...), "changed_tests": len(changed), "cohorts": cohorts, "students": students, "unique_students": unique, "readiness": CheckReadiness(d.Program)}, err
 }
 
 func (h *Handler) createProgramVersion(r *http.Request, course, actor, source int64) (*Program, error) {
@@ -387,7 +387,7 @@ func (h *Handler) publishProgramDraft(r *http.Request, tx *sql.Tx, course, actor
 		if checkErr != nil {
 			return nil, checkErr
 		}
-		if changed == 0 {
+		if len(changed) == 0 {
 			return map[string]any{"published": true, "publication_revision_id": existing, "replayed": true}, nil
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE academy_program_version_drafts SET revision=revision+1,updated_by=$2,updated_at=now() WHERE version_id=$1`, d.VersionID, actor); err != nil {
