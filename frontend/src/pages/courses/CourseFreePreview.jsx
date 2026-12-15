@@ -4,18 +4,20 @@ import { apiClient } from '../../api/client'
 import usePageStyles from '../../hooks/usePageStyles'
 import { useDocumentPage } from '../../hooks/useDocumentPage'
 import { Inline, Rich } from '../academy/LessonRenderer'
+import Icon from '../../components/Icon'
 import { styles } from './shared'
 import { previewAPI, previewPath, previewPricingPath, previewTracking } from './freePreviewPaths.mjs'
 
 export function FreePreviewLinks({ lessons, search, onOpen, list = false }) {
   if (!lessons?.length) return null
-  const action = (lesson, content, className) => onOpen
-    ? <button className={className} type="button" onClick={() => onOpen(lesson)}>{content}</button>
-    : <Link className={className} to={previewPath(lesson.id, search)}>{content}</Link>
-  const link = (lesson, showTitle = false) => action(lesson, <><span aria-hidden="true">▶</span> Смотреть бесплатно{showTitle && <span className="course-free-preview-title">{lesson.title}</span>}</>, 'course-secondary')
+  const link = (lesson, showTitle = false) => {
+    const content = <><span className="course-preview-play"><Icon name="video" /></span><span>Смотреть бесплатно{showTitle && <span className="course-free-preview-title">{lesson.title}</span>}</span></>
+    return onOpen
+      ? <button className="course-preview-launch" type="button" onClick={() => onOpen(lesson)}>{content}</button>
+      : <Link className="course-preview-launch" to={previewPath(lesson.id, search)}>{content}</Link>
+  }
   if (list) return <ul className="course-free-preview-links">{lessons.map(lesson => <li key={lesson.id}>{link(lesson, true)}</li>)}</ul>
-  if (lessons.length === 1) return link(lessons[0])
-  return <details className="course-free-preview-picker"><summary className="course-secondary"><span aria-hidden="true">▶</span> Смотреть бесплатно</summary><ul className="course-free-preview-links">{lessons.map(lesson => <li key={lesson.id}>{action(lesson, lesson.title, onOpen ? 'course-secondary' : undefined)}</li>)}</ul></details>
+  return link(lessons[0])
 }
 
 export function FreePreviewMaterials({ materials, onPlaying }) {
@@ -31,39 +33,60 @@ export function FreePreviewMaterials({ materials, onPlaying }) {
   })
 }
 
+export function usePublicPreviewLesson(id, { referral, visitRequest, overview = false } = {}) {
+  const [result, setResult] = useState(null), [stats, setStats] = useState(null)
+  const viewing = useRef(null)
+  useEffect(() => {
+    if (!id) return
+    setResult(null)
+    setStats(null)
+    const controller = new AbortController()
+    const url = `${previewAPI}/${encodeURIComponent(id)}`
+    const view = crypto.randomUUID()
+    const track = kind => apiClient.post(`${url}/events`, { kind, view }, { keepalive: true, redirectOnUnauthorized: false })
+    apiClient.get(url, { signal: controller.signal }).then(lesson => {
+      if (controller.signal.aborted) return
+      const source = visitRequest?.current || (referral
+        ? apiClient.post('/api/courses/referrals/visit', { slug: lesson.slug, code: referral }, { redirectOnUnauthorized: false })
+        : Promise.resolve())
+      const opened = source.catch(() => {}).then(() => track('open')).catch(() => {})
+      viewing.current = { id, opened, track }
+      setResult({ id, lesson })
+      if (overview) opened.then(() => {
+        if (controller.signal.aborted) return
+        return apiClient.get(`${previewAPI}/overview/${encodeURIComponent(id)}`, { signal: controller.signal })
+          .then(data => { if (!controller.signal.aborted) setStats({ id, data }) })
+      }).catch(() => {})
+    }).catch(failure => { if (!controller.signal.aborted) setResult({ id, failure }) })
+    return () => {
+      controller.abort()
+      viewing.current = null
+    }
+  }, [id, referral, visitRequest, overview])
+
+  function record(kind) {
+    const current = viewing.current
+    if (current?.id === id) current.opened.then(() => current.track(kind)).catch(() => {})
+  }
+  return { ...(result?.id === id ? result : {}), overview: stats?.id === id ? stats.data : null, record }
+}
+
 export default function CourseFreePreview() {
   const { id } = useParams()
   const { search } = useLocation()
-  const [detail, setDetail] = useState(null), [siblings, setSiblings] = useState([]), [failure, setFailure] = useState(null)
-  const eventID = useRef(''), openedEvent = useRef(Promise.resolve())
   const referral = new URLSearchParams(search).get('ref')
-  usePageStyles([...styles, '/static/academy.css?v=6', '/static/course-free-preview.css?v=1'])
+  const { lesson: detail, failure, record } = usePublicPreviewLesson(id, { referral })
+  const [siblings, setSiblings] = useState([])
+  const slug = detail?.slug
+  usePageStyles([...styles, '/static/academy.css?v=6', '/static/course-free-preview.css?v=4'])
   useDocumentPage({ title: detail ? `${detail.title} · ${detail.course_title} · FinTalent` : 'Ознакомительный урок · FinTalent' })
 
   useEffect(() => {
+    if (!slug) return
     const controller = new AbortController()
-    setDetail(null)
-    setSiblings([])
-    setFailure(null)
-    eventID.current = crypto.randomUUID()
-    const view = eventID.current
-    apiClient.get(`${previewAPI}/${encodeURIComponent(id)}`, { signal: controller.signal }).then(lesson => {
-      if (controller.signal.aborted) return
-      setDetail(lesson)
-      apiClient.get(`${previewAPI}/by-course/${encodeURIComponent(lesson.slug)}`, { signal: controller.signal }).then(setSiblings).catch(() => {})
-      const source = referral ? apiClient.post('/api/courses/referrals/visit', { slug: lesson.slug, code: referral }, { redirectOnUnauthorized: false }) : Promise.resolve()
-      openedEvent.current = source.catch(() => {}).then(() => track('open', view)).catch(() => {})
-    }).catch(error => { if (!controller.signal.aborted) setFailure(error) })
-    function track(kind, view) {
-      return apiClient.post(`${previewAPI}/${encodeURIComponent(id)}/events`, { kind, view }, { keepalive: true, redirectOnUnauthorized: false })
-    }
+    apiClient.get(`${previewAPI}/by-course/${encodeURIComponent(slug)}`, { signal: controller.signal }).then(setSiblings).catch(() => {})
     return () => controller.abort()
-  }, [id, referral])
-
-  function record(kind) {
-    const view = eventID.current
-    openedEvent.current.then(() => apiClient.post(`${previewAPI}/${encodeURIComponent(id)}/events`, { kind, view }, { keepalive: true, redirectOnUnauthorized: false })).catch(() => {})
-  }
+  }, [slug])
 
   if (!detail) {
     const slug = failure?.payload?.slug

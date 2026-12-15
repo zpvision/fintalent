@@ -12,9 +12,10 @@ export function previewPath(id, search = '') {
   return `/course-preview/${encodeURIComponent(id)}${previewTracking(search)}`
 }
 
-export function previewPricingPath(slug, search = '') {
+export function previewPricingPath(slug, search = '', tariffId) {
   const query = new URLSearchParams(previewTracking(search))
   query.set('from_preview', '1')
+  if (tariffId != null) query.set('preview_tariff', String(tariffId))
   return `/courses/${encodeURIComponent(slug)}?${query}#course-pricing`
 }
 

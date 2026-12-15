@@ -6,9 +6,9 @@ import PublicLayout from '../../layouts/PublicLayout'
 import { useAuth } from '../../context/AuthContext'
 import CourseTariffs, { hasTariffs, initialTariff } from './CourseTariffs'
 import CourseHero from './CourseHero'
-import AcademyDialog from '../academy/AcademyDialog'
-import { FreePreviewLinks, FreePreviewMaterials } from './CourseFreePreview.jsx'
-import { previewAPI, previewTariffLabel } from './freePreviewPaths.mjs'
+import CoursePreviewDialog from './CoursePreviewDialog'
+import { FreePreviewLinks } from './CourseFreePreview.jsx'
+import { previewAPI, previewPricingPath, previewTariffLabel } from './freePreviewPaths.mjs'
 import Icon from '../../components/Icon'
 import CourseProgram from './CourseProgram'
 import CourseOutcomes from './CourseOutcomes'
@@ -34,15 +34,17 @@ export default function CourseView({ preview = false, admin = false }) {
   const { user, loading: authLoading } = useAuth()
   const [freeLessons, setFreeLessons] = useState([])
   const [previewLesson, setPreviewLesson] = useState(null)
-  const onOpenFreeLesson = preview ? setPreviewLesson : undefined
   const [interestSuccess, setInterestSuccess] = useState(false)
+  const [interestReturnTo, setInterestReturnTo] = useState(null)
   const [contactOpen,setContactOpen]=useState(false),[contactError,setContactError]=useState('')
   const closeInterest = useCallback(() => setInterestSuccess(false), [])
-  const location = useLocation(), referralCode = new URLSearchParams(location.search).get('ref')
-  const chooseTariff = new URLSearchParams(location.search).get('from_preview') === '1'
+  const location = useLocation()
+  const query = new URLSearchParams(location.search)
+  const referralCode = query.get('ref'), chooseTariff = query.get('from_preview') === '1'
+  const previewTariffId = query.get('preview_tariff')
   const [selectedTariff, setSelectedTariff] = useState(chooseTariff ? -1 : 0), [interestBusy, setInterestBusy] = useState(false), visitRequest = useRef(Promise.resolve(true))
   const { id, slug } = useParams(), [course, setCourse] = useState(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [active, setActive] = useState('about')
-  usePageStyles([...styles, '/static/course-program-view.css?v=1', '/static/course-view-theme.css?v=1', '/static/vacancy-publish-success.css?v=1', '/static/course-interest-success.css?v=1', '/static/course-contact.css?v=1', '/static/course-free-preview.css?v=1', ...(preview ? ['/static/academy.css?v=6'] : [])])
+  usePageStyles([...styles, '/static/course-program-view.css?v=1', '/static/course-view-theme.css?v=1', '/static/vacancy-publish-success.css?v=1', '/static/course-interest-success.css?v=1', '/static/course-contact.css?v=1', '/static/course-free-preview.css?v=4', '/static/academy.css?v=6'])
   useDocumentPage({ title: `${course?.title || 'Курс'} — FinTalent` })
   useEffect(() => {
     setInterestSuccess(false); setContactOpen(false); setContactError('')
@@ -50,7 +52,11 @@ export default function CourseView({ preview = false, admin = false }) {
     if (!preview && !admin && course?.slug === slug && referralCode) visitRequest.current = apiClient.post('/api/courses/referrals/visit', { slug: course.slug, code: referralCode }, { redirectOnUnauthorized: false }).then(() => true).catch(() => false)
   }, [course?.id, slug, referralCode, preview, admin])
   useEffect(() => { let alive = true; setCourse(null); setError(''); (admin ? apiClient.get(`/api/admin/courses/${id}`) : preview ? courseAPI.get(id) : courseAPI.public(slug)).then(c => { if (alive) setCourse(c) }).catch(e => { if (alive) setError(e.message) }); return () => { alive = false } }, [id, slug, preview, admin])
-  useEffect(() => { if (course) setSelectedTariff(chooseTariff ? -1 : initialTariff(course)) }, [course, chooseTariff])
+  useEffect(() => {
+    if (!course) return
+    const restored = course.tariffs?.findIndex(tariff => String(tariff.id) === previewTariffId) ?? -1
+    setSelectedTariff(chooseTariff ? restored : initialTariff(course))
+  }, [course, chooseTariff, previewTariffId])
   useEffect(() => {
     setFreeLessons([])
     setPreviewLesson(null)
@@ -66,12 +72,21 @@ export default function CourseView({ preview = false, admin = false }) {
     if (course && location.hash === '#course-pricing') document.getElementById('course-pricing')?.scrollIntoView()
   }, [course, location.hash])
   function beginInterest() {
+    openInterest(selectedTariff)
+  }
+  function applyFromPreview(tariffIndex) {
+    setPreviewLesson(null)
+    if (hasTariffs(course)) setSelectedTariff(tariffIndex)
+    openInterest(tariffIndex, previewPricingPath(course.slug, location.search, hasTariffs(course) ? course.tariffs[tariffIndex]?.id : undefined))
+  }
+  function openInterest(tariffIndex, returnTo) {
     if (interestBusy || authLoading) return
-    if (hasTariffs(course) && selectedTariff < 0) {
+    if (hasTariffs(course) && tariffIndex < 0) {
       document.getElementById('course-pricing')?.scrollIntoView()
       return
     }
     if (preview || admin) {setNotice('В предпросмотре заявка не отправляется.');return}
+    setInterestReturnTo(returnTo)
     if (!user) {setInterestSuccess('auth');return}
     setContactError('');setContactOpen(true)
   }
@@ -88,12 +103,8 @@ export default function CourseView({ preview = false, admin = false }) {
   }
   if (!course) return <PublicLayout><main className="course-page"><p role={error ? 'alert' : 'status'}>{error || 'Загружаем курс…'}</p><Link to={preview ? '/profile/courses' : '/courses'}>← К курсам</Link></main></PublicLayout>
   const reviews = course.reviews || [], rating = reviews.length ? reviews.reduce((n, r) => n + r.rating, 0) / reviews.length : 0
-  return <PublicLayout><main className="course-page course-public">{(preview || admin) && <div className="course-preview-banner"><div><b>Предпросмотр курса</b><span>Так будет выглядеть ваша страница. Курс со статусом «{statuses[course.status]}» виден публично только после публикации.</span></div><Link className="course-secondary" to={admin ? '/admin/courses' : `/profile/courses/${course.id}/edit`}>{admin ? 'К модерации' : 'Продолжить редактирование'}</Link></div>}<nav className="course-breadcrumbs" aria-label="Хлебные крошки"><Link to="/courses">Курсы</Link><span>›</span><Link to={`/courses?category=${encodeURIComponent(course.category || '')}`}>{course.category || 'Категория'}</Link><span>›</span><span>{course.title || 'Новый курс'}</span></nav><div className="course-public-grid"><div className="course-main-column"><CourseHero course={course} selectedTariff={selectedTariff < 0 ? undefined : selectedTariff} freePreview={<FreePreviewLinks lessons={freeLessons} search={location.search} onOpen={onOpenFreeLesson} />} /><div className="course-content"><nav className="course-tabs" aria-label="Разделы курса">{[['about', 'О курсе'], ['program', 'Программа'], ...(course.learning_outcomes?.some(s => s.trim()) ? [['outcomes', 'Результаты']] : []), ['teacher', 'Преподаватель'], ['reviews', 'Отзывы'], ['faq', 'Частые вопросы']].map(([key, label]) => <a key={key} href={`#${key}`} className={active === key ? 'active' : ''} onClick={() => setActive(key)}>{label}</a>)}</nav><section id="about"><h2>Что вы получите на курсе</h2>{course.benefits.length ? <Benefits items={course.benefits} /> : <p className="course-muted">Автор пока не добавил преимущества курса.</p>}</section><CourseProgram modules={course.modules} freePreview={freeLessons.length > 0 && <div className="course-free-preview-program"><h3>Бесплатные уроки</h3><FreePreviewLinks lessons={freeLessons} search={location.search} onOpen={onOpenFreeLesson} list /></div>} /><CourseOutcomes items={course.learning_outcomes} /><section id="teacher"><h2>Преподаватель</h2>{course.instructors.map(person => <article className="course-teacher" key={person.id}><Avatar person={person} /><div><h3>{person.name}</h3>{person.headline && <strong>{person.headline}</strong>}{person.description && <p>{person.description}</p>}{person.profile_id && <Link to={`/profiles/view/${person.profile_id}`}>Посмотреть профиль →</Link>}</div></article>)}</section><section id="reviews"><h2>Отзывы учеников</h2>{reviews.length > 0 && <div className="course-review-summary"><div><strong>{rating.toFixed(1)}</strong><span className="course-star">{rating ? '★'.repeat(Math.round(rating)) : '☆☆☆☆☆'}</span><small>{reviews.length} отзывов</small></div><div className="course-rating-bars">{[5, 4, 3, 2, 1].map(n => { const count = reviews.filter(r => r.rating === n).length; return <div key={n}><span>{n} <i>★</i></span><meter min="0" max={reviews.length || 1} value={count} aria-label={`${n} звёзд: ${count} отзывов`} /><small>{count}</small></div> })}</div></div>}{reviews.length ? <div className="course-review-cards">{reviews.map(r => <article key={r.id}><div className="course-author-line"><Avatar person={r} /><div><b>{r.name}</b><small>{date(r.created_at)}</small></div></div><span className="course-star">{'★'.repeat(r.rating)}</span><p>{r.body}</p></article>)}</div> : <div className="course-reviews-empty"><Icon name="message" /><h3>Отзывы ещё впереди</h3><p>Здесь появятся впечатления участников курса.</p></div>}</section><section id="faq"><h2>Частые вопросы</h2>{course.faq.map(q => <details className="course-faq" key={q.id}><summary>{q.question}<span className="course-chevron">⌄</span></summary><p>{q.answer}</p></details>)}{!course.faq.length && <p className="course-muted">Автор пока не добавил ответы на частые вопросы.</p>}</section></div></div><div className="course-side-column"><Purchase course={course} notify={setNotice} onInterest={beginInterest} interestBusy={interestBusy || authLoading} selected={selectedTariff} onSelect={setSelectedTariff} freeLessons={freeLessons} search={location.search} onOpenFreeLesson={onOpenFreeLesson} /></div></div>{notice && <div className="course-notification" role="status"><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Закрыть уведомление">×</button></div>}<div className="course-mobile-cta">{(!hasTariffs(course) || selectedTariff >= 0) && <strong>{money(hasTariffs(course) ? course.tariffs[selectedTariff]?.price : course.price)}</strong>}<button className="course-primary" onClick={beginInterest} disabled={interestBusy || authLoading}>{hasTariffs(course) && selectedTariff < 0 ? 'Выбрать тариф' : 'Выбрать курс'}</button></div></main>
-    {previewLesson && <AcademyDialog title={previewLesson.title} wide close={() => setPreviewLesson(null)}>
-      <div className="academy-lesson-renderer">
-        {previewLesson.description && <p>{previewLesson.description}</p>}
-        <FreePreviewMaterials materials={previewLesson.materials} />
-      </div>
-    </AcademyDialog>}
-    {contactOpen && user && <CourseContactModal user={user} course={course} tariff={hasTariffs(course) ? course.tariffs[selectedTariff] : null} busy={interestBusy} error={contactError} onClose={()=>!interestBusy && setContactOpen(false)} onSubmit={expressInterest} />}{interestSuccess && <CourseInterestModal course={course} requiresLogin={interestSuccess === 'auth'} onClose={closeInterest} />}</PublicLayout>
+  return <PublicLayout><main className="course-page course-public">{(preview || admin) && <div className="course-preview-banner"><div><b>Предпросмотр курса</b><span>Так будет выглядеть ваша страница. Курс со статусом «{statuses[course.status]}» виден публично только после публикации.</span></div><Link className="course-secondary" to={admin ? '/admin/courses' : `/profile/courses/${course.id}/edit`}>{admin ? 'К модерации' : 'Продолжить редактирование'}</Link></div>}<nav className="course-breadcrumbs" aria-label="Хлебные крошки"><Link to="/courses">Курсы</Link><span>›</span><Link to={`/courses?category=${encodeURIComponent(course.category || '')}`}>{course.category || 'Категория'}</Link><span>›</span><span>{course.title || 'Новый курс'}</span></nav><div className="course-public-grid"><div className="course-main-column"><CourseHero course={course} selectedTariff={selectedTariff < 0 ? undefined : selectedTariff} freePreview={<FreePreviewLinks lessons={freeLessons} search={location.search} onOpen={setPreviewLesson} />} /><div className="course-content"><nav className="course-tabs" aria-label="Разделы курса">{[['about', 'О курсе'], ['program', 'Программа'], ...(course.learning_outcomes?.some(s => s.trim()) ? [['outcomes', 'Результаты']] : []), ['teacher', 'Преподаватель'], ['reviews', 'Отзывы'], ['faq', 'Частые вопросы']].map(([key, label]) => <a key={key} href={`#${key}`} className={active === key ? 'active' : ''} onClick={() => setActive(key)}>{label}</a>)}</nav><section id="about"><h2>Что вы получите на курсе</h2>{course.benefits.length ? <Benefits items={course.benefits} /> : <p className="course-muted">Автор пока не добавил преимущества курса.</p>}</section><CourseProgram modules={course.modules} freePreview={freeLessons.length > 0 && <div className="course-free-preview-program"><h3>Бесплатные уроки</h3><FreePreviewLinks lessons={freeLessons} search={location.search} onOpen={setPreviewLesson} list /></div>} /><CourseOutcomes items={course.learning_outcomes} /><section id="teacher"><h2>Преподаватель</h2>{course.instructors.map(person => <article className="course-teacher" key={person.id}><Avatar person={person} /><div><h3>{person.name}</h3>{person.headline && <strong>{person.headline}</strong>}{person.description && <p>{person.description}</p>}{person.profile_id && <Link to={`/profiles/view/${person.profile_id}`}>Посмотреть профиль →</Link>}</div></article>)}</section><section id="reviews"><h2>Отзывы учеников</h2>{reviews.length > 0 && <div className="course-review-summary"><div><strong>{rating.toFixed(1)}</strong><span className="course-star">{rating ? '★'.repeat(Math.round(rating)) : '☆☆☆☆☆'}</span><small>{reviews.length} отзывов</small></div><div className="course-rating-bars">{[5, 4, 3, 2, 1].map(n => { const count = reviews.filter(r => r.rating === n).length; return <div key={n}><span>{n} <i>★</i></span><meter min="0" max={reviews.length || 1} value={count} aria-label={`${n} звёзд: ${count} отзывов`} /><small>{count}</small></div> })}</div></div>}{reviews.length ? <div className="course-review-cards">{reviews.map(r => <article key={r.id}><div className="course-author-line"><Avatar person={r} /><div><b>{r.name}</b><small>{date(r.created_at)}</small></div></div><span className="course-star">{'★'.repeat(r.rating)}</span><p>{r.body}</p></article>)}</div> : <div className="course-reviews-empty"><Icon name="message" /><h3>Отзывы ещё впереди</h3><p>Здесь появятся впечатления участников курса.</p></div>}</section><section id="faq"><h2>Частые вопросы</h2>{course.faq.map(q => <details className="course-faq" key={q.id}><summary>{q.question}<span className="course-chevron">⌄</span></summary><p>{q.answer}</p></details>)}{!course.faq.length && <p className="course-muted">Автор пока не добавил ответы на частые вопросы.</p>}</section></div></div><div className="course-side-column"><Purchase course={course} notify={setNotice} onInterest={beginInterest} interestBusy={interestBusy || authLoading} selected={selectedTariff} onSelect={setSelectedTariff} freeLessons={freeLessons} search={location.search} onOpenFreeLesson={setPreviewLesson} /></div></div>{notice && <div className="course-notification" role="status"><span>{notice}</span><button onClick={() => setNotice('')} aria-label="Закрыть уведомление">×</button></div>}<div className="course-mobile-cta">{(!hasTariffs(course) || selectedTariff >= 0) && <strong>{money(hasTariffs(course) ? course.tariffs[selectedTariff]?.price : course.price)}</strong>}<button className="course-primary" onClick={beginInterest} disabled={interestBusy || authLoading}>{hasTariffs(course) && selectedTariff < 0 ? 'Выбрать тариф' : 'Выбрать курс'}</button></div></main>
+    {previewLesson && <CoursePreviewDialog course={course} lessons={freeLessons} initialLesson={previewLesson} author={preview}
+      visitRequest={visitRequest} busy={interestBusy || authLoading} onApply={applyFromPreview} close={() => setPreviewLesson(null)} />}
+    {contactOpen && user && <CourseContactModal user={user} course={course} tariff={hasTariffs(course) ? course.tariffs[selectedTariff] : null} busy={interestBusy} error={contactError} onClose={()=>!interestBusy && setContactOpen(false)} onSubmit={expressInterest} />}{interestSuccess && <CourseInterestModal course={course} requiresLogin={interestSuccess === 'auth'} returnTo={interestReturnTo} onClose={closeInterest} />}</PublicLayout>
 }

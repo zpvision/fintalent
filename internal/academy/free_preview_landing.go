@@ -16,7 +16,7 @@ func (h *Handler) ownerLandingPreviews(w http.ResponseWriter, r *http.Request, c
 	// Match the public landing's lesson eligibility while leaving course
 	// visibility to the public view. This query is scoped to the signed-in owner.
 	rows, err := h.db.QueryContext(r.Context(), `
- SELECT p.id,l.lesson->>'title',COALESCE(l.lesson->>'description',''),l.lesson->'blocks',
+ SELECT p.id,p.version_id,p.lesson_key,l.lesson->>'title',COALESCE(l.lesson->>'description',''),l.lesson->'blocks',
   p.external_confirmed,p.external_sources,to_jsonb(ARRAY(
     SELECT t.tariff_id FROM academy_free_preview_tariffs t WHERE t.preview_id=p.id ORDER BY t.tariff_id))
  FROM academy_free_previews p
@@ -51,14 +51,18 @@ func (h *Handler) ownerLandingPreviews(w http.ResponseWriter, r *http.Request, c
 		Description string               `json:"description"`
 		Tariffs     json.RawMessage      `json:"tariff_ids"`
 		Materials   []publicPreviewBlock `json:"materials"`
+		Overview    *freePreviewOverview `json:"overview,omitempty"`
+		version     int64
 	}
 	out := []landingLesson{}
+	lessonKeys := map[int64][]string{}
 	mediaBase := fmt.Sprintf("/api/academy/courses/%d/assets/", course)
 	for rows.Next() {
 		var lesson landingLesson
+		var lessonKey string
 		var blocks, sources []byte
 		var confirmed bool
-		if err = rows.Scan(&lesson.ID, &lesson.Title, &lesson.Description, &blocks, &confirmed, &sources, &lesson.Tariffs); err != nil {
+		if err = rows.Scan(&lesson.ID, &lesson.version, &lessonKey, &lesson.Title, &lesson.Description, &blocks, &confirmed, &sources, &lesson.Tariffs); err != nil {
 			problem(w, err)
 			return
 		}
@@ -74,10 +78,24 @@ func (h *Handler) ownerLandingPreviews(w http.ResponseWriter, r *http.Request, c
 		lesson.Description = publicPreviewText(lesson.Description)
 		lesson.Materials = (&publicPreview{blocks: available, mediaBase: mediaBase}).materials()
 		out = append(out, lesson)
+		lessonKeys[lesson.version] = append(lessonKeys[lesson.version], lessonKey)
 	}
 	if err := rows.Err(); err != nil {
 		problem(w, err)
 		return
+	}
+	rows.Close()
+	overviews := map[int64]*freePreviewOverview{}
+	for version, keys := range lessonKeys {
+		overview, err := h.previewOverview(r.Context(), course, version, keys)
+		if err != nil {
+			problem(w, err)
+			return
+		}
+		overviews[version] = &overview
+	}
+	for i := range out {
+		out[i].Overview = overviews[out[i].version]
 	}
 	respond(w, http.StatusOK, out)
 }

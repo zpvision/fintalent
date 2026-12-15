@@ -363,6 +363,16 @@ func TestAcademyFreePreviewFinalAcceptancePostgres(t *testing.T) {
 		t.Fatal("direct anonymous visitor did not receive an identity cookie")
 	}
 	request("POST", public+"/events", second, 204, open.Result().Cookies()[0], nil)
+	overviewPath := "/api/public/course-previews/overview/" + id
+	overview := request("GET", overviewPath, "", 200, nil, nil)
+	var totals struct {
+		Modules int `json:"remaining_modules"`
+		Lessons int `json:"remaining_lessons"`
+		Viewers int `json:"viewers"`
+	}
+	if err := json.Unmarshal(overview.Body.Bytes(), &totals); err != nil || totals.Viewers != 1 || totals.Lessons != 0 || totals.Modules != 0 {
+		t.Fatalf("unexpected public preview totals: %s (%v)", overview.Body.String(), err)
+	}
 	analytics := request("GET", fmt.Sprintf("/api/academy/courses/%d/analytics/free-previews", f.Course), "", 200, nil,
 		map[string]string{"X-Test-User": strconv.FormatInt(f.Owner, 10)})
 	var report struct{ Data struct{ Opens, Visitors int } }
@@ -378,6 +388,7 @@ func TestAcademyFreePreviewFinalAcceptancePostgres(t *testing.T) {
 	request("GET", private, "", 404, nil, map[string]string{"X-Test-User": strconv.FormatInt(f.Student, 10)})
 	request("GET", public, "", 404, nil, nil)
 	request("GET", public+"/media/1", "", 404, nil, nil)
+	request("GET", overviewPath, "", 404, nil, nil)
 	if list := request("GET", "/api/public/course-previews/by-course/stage-e", "", 200, nil, nil); strings.TrimSpace(list.Body.String()) != "[]" {
 		t.Fatal("hidden course has a public preview", list.Body.String())
 	}

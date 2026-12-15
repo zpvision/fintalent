@@ -113,7 +113,7 @@ func (h *Handler) freePreviewAnalytics(w http.ResponseWriter, r *http.Request, c
 	defer cancel()
 	var raw json.RawMessage
 	err = h.db.QueryRowContext(ctx, `WITH views AS (
-  SELECT e.preview_id,e.view_id,COALESCE('u:'||e.user_id,'u:'||g.claimed_by,'g:'||e.guest_hash) AS visitor
+  SELECT e.preview_id,e.view_id,`+freePreviewVisitor+` AS visitor
    FROM academy_free_preview_events e LEFT JOIN course_referral_guests g ON g.token_hash=e.guest_hash
    WHERE e.course_id=$1 AND e.kind='open' AND e.occurred_at >= $2 AND e.occurred_at < $3
  ), view_funnel AS (

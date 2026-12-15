@@ -76,6 +76,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/public/course-previews/by-course/{slug}", h.publicPreviewList)
+	mux.HandleFunc("GET /api/public/course-previews/overview/{id}", h.publicPreviewOverview)
 	mux.HandleFunc("GET /api/public/course-previews/{id}", h.publicPreviewDetail)
 	mux.HandleFunc("GET /api/public/course-previews/{id}/media/{asset}", h.publicPreviewMedia)
 	mux.HandleFunc("POST /api/public/course-previews/{id}/events", h.recordFreePreviewEvent)

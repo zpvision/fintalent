@@ -1,8 +1,8 @@
 import { createPortal } from 'react-dom'
 import PublishSuccessModal from '../../components/PublishSuccessModal'
 
-export default function CourseInterestModal({ course, onClose, requiresLogin = false }) {
-  const next = `${window.location.pathname}${window.location.search}`
+export default function CourseInterestModal({ course, onClose, requiresLogin = false, returnTo }) {
+  const next = returnTo || `${window.location.pathname}${window.location.search}`
   return createPortal(<PublishSuccessModal
     className={`course-interest-success${requiresLogin ? ' is-auth' : ''}`}
     eyebrow={requiresLogin ? 'ДАВАЙТЕ ПОЗНАКОМИМСЯ' : 'ВАШ СЛЕДУЮЩИЙ ШАГ К НОВЫМ ЗНАНИЯМ'}

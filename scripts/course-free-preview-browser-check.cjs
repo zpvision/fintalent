@@ -23,6 +23,7 @@ const lessons = [
   { id: 'preview-b', title: 'Как учитывать операции', tariff_ids: [22] },
 ]
 const events = []
+const overview = { remaining_modules: 2, remaining_lessons: 9, viewers: 5 }
 let interestRequests = 0
 let unavailable = false
 let signedIn = false
@@ -54,6 +55,7 @@ const server = http.createServer(async (req, res) => {
     if (!signedIn) return json({}, 401)
     return json(lessons.map(lesson => ({
       ...lesson,
+      overview,
       materials: [{ type: 'text', text: 'Материал для предпросмотра автора' }],
     })))
   }
@@ -83,16 +85,18 @@ const server = http.createServer(async (req, res) => {
     return json({ limit: 3, pricing_mode: course.pricing_mode, tariffs: course.tariffs, lessons: settings })
   }
   if (pathname === '/api/public/course-previews/by-course/fixture') return json(unavailable ? [] : lessons)
-  if (pathname === '/api/public/course-previews/preview-a/events') {
+  if (pathname.startsWith('/api/public/course-previews/overview/')) return json(overview)
+  if (/^\/api\/public\/course-previews\/preview-[ab]\/events$/.test(pathname)) {
     let raw = ''
     for await (const chunk of req) raw += chunk
     events.push(JSON.parse(raw).kind)
     return json({})
   }
-  if (pathname === '/api/public/course-previews/preview-a') {
+  const lesson = lessons.find(item => pathname === '/api/public/course-previews/' + item.id)
+  if (lesson) {
     if (unavailable) return json({ error: 'Этот ознакомительный урок больше недоступен', slug: course.slug }, 404)
     return json({
-      ...lessons[0], slug: course.slug, course_title: course.title, description: 'Пример структуры финансовой отчётности.',
+      ...lesson, slug: course.slug, course_title: course.title, description: 'Пример структуры финансовой отчётности.',
       materials: Array.from({ length: 28 }, (_, i) => ({
         type: 'text', rich: [{ type: 'h3', text: `Шаг ${i + 1}` }, { type: 'paragraph', text: 'Рассмотрим активы, обязательства и капитал на практическом примере.' }],
       })),
@@ -171,11 +175,34 @@ async function run() {
     const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
     await size(1366, 900)
     await send('Page.navigate', { url: base + '/courses/fixture?ref=partner&utm_source=telegram' })
-    await wait("document.querySelector('.course-hero .course-free-preview-picker')")
+    await wait("document.querySelector('.course-hero .course-preview-launch')")
     await wait("document.querySelectorAll('.course-free-preview-tariff').length === 2")
-    await evaluate("document.querySelector('.course-hero .course-free-preview-picker').open = true")
     await screenshot('landing-desktop')
-    await evaluate("document.querySelector('.course-hero a[href^=\"/course-preview/preview-a\"]').click()")
+    await evaluate("document.querySelector('.course-hero .course-preview-launch').click()")
+    await wait("document.querySelector('dialog[open] .course-preview-viewers strong')?.textContent === '5'")
+    assert.ok(await evaluate("document.querySelector('dialog[open] .course-preview-progress').textContent.includes('2 модуля и 9 уроков')"))
+    assert.ok(await evaluate("!document.querySelector('dialog[open] input:checked') && document.querySelector('.course-preview-desktop-apply button').textContent === 'Выберите тариф'"))
+    await evaluate("document.querySelectorAll('dialog[open] nav button')[1].click()")
+    await wait("document.querySelector('dialog[open] .course-preview-lesson h3')?.textContent === " + JSON.stringify(lessons[1].title))
+    for (const [width, height] of [[1366, 900], [880, 820], [360, 800]]) {
+      await size(width, height)
+      const apply = width === 360 ? '.course-preview-mobile-apply button' : '.course-preview-desktop-apply button'
+      await wait(`document.querySelector('${apply}').getBoundingClientRect().width > 0`)
+      assert.ok(await evaluate("document.querySelector('dialog[open]').getBoundingClientRect().right <= innerWidth && document.documentElement.scrollWidth <= innerWidth"))
+      if (width === 360) assert.ok(await evaluate(`document.querySelector('${apply}').getBoundingClientRect().bottom <= innerHeight`))
+      await screenshot(width === 360 ? 'landing-dialog-mobile' : width === 880 ? 'landing-dialog-tablet' : 'landing-dialog-desktop')
+      if (width === 360) {
+        await evaluate(`document.querySelector('${apply}').click()`)
+        await wait("document.activeElement.matches('dialog[open] .course-tariffs input')")
+      }
+    }
+    await size(1366, 900)
+    await evaluate("document.querySelectorAll('dialog[open] input')[1].click()")
+    await wait("document.querySelector('.course-preview-desktop-apply button:not(:disabled)')?.textContent.includes('Оставить заявку')")
+    await evaluate("document.querySelector('.course-preview-desktop-apply button').click()")
+    await wait("Array.from(document.querySelectorAll('a[href^=\"/login?next=\"]')).some(a => decodeURIComponent(a.search).includes('preview_tariff=22') && decodeURIComponent(a.search).includes('ref=partner'))")
+    assert.equal(interestRequests, 0)
+    await send('Page.navigate', { url: base + '/course-preview/preview-a?ref=partner&utm_source=telegram' })
     await wait("document.querySelector('.course-free-preview-cta')")
     assert.ok(await evaluate("location.search.includes('ref=partner') && location.search.includes('utm_source=telegram')"))
     await screenshot('preview-desktop')
@@ -225,11 +252,10 @@ async function run() {
     await size(1366, 900)
     const eventCount = events.length
     await send('Page.navigate', { url: base + '/profile/courses/8/preview' })
-    await wait("document.querySelector('.course-hero .course-free-preview-picker')")
+    await wait("document.querySelector('.course-hero .course-preview-launch')")
     await wait("document.querySelectorAll('.course-tariff-with-preview').length === 2")
     await wait("document.querySelectorAll('#program .course-free-preview-links button').length === 2")
-    await evaluate("document.querySelector('.course-hero .course-free-preview-picker').open = true")
-    await evaluate("document.querySelector('.course-hero .course-free-preview-picker li button').click()")
+    await evaluate("document.querySelector('.course-hero .course-preview-launch').click()")
     await wait("document.querySelector('dialog[open] .academy-lesson-renderer')?.textContent.includes('Материал для предпросмотра автора')")
     assert.ok(await evaluate("location.pathname === '/profile/courses/8/preview'"))
     assert.equal(events.length, eventCount)
