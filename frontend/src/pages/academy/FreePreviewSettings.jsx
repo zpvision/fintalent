@@ -50,8 +50,9 @@ export default function FreePreviewSettings({ lesson, courseID, state, saved, pr
   return <section className="academy-preview-settings">
     <div className="academy-preview-label">
       <label><input type="checkbox" checked={enabled} disabled={busy || limitReached} onChange={event => setEnabled(event.target.checked)} /> Бесплатный ознакомительный урок</label>
+      <span className="academy-preview-new">NEW</span>
       <button className="academy-preview-info" type="button" aria-label="Об ознакомительных уроках" aria-expanded={info} aria-describedby="academy-free-preview-help" onClick={() => setInfo(value => !value)}>ⓘ</button>
-      <span className={info ? 'is-visible' : ''} id="academy-free-preview-help" role="tooltip">{tooltip}</span>
+      <p className={`academy-honest-note${info ? ' is-visible' : ''}`} id="academy-free-preview-help" role="tooltip">{tooltip}</p>
     </div>
     <p>Урок будет доступен для бесплатного просмотра на странице курса</p>
     <small>Бесплатных уроков: {state.lessons.length} из {state.limit}</small>

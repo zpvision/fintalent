@@ -26,7 +26,7 @@ function AcademyWorkspace() {
   const [previewSaving, setPreviewSaving] = useState(false), [previewIntent, setPreviewIntent] = useState(false)
   const dragged = useRef(null), heading = useRef(null)
   const running = useRef(false)
-  usePageStyles([...styles, '/static/course-editor-theme.css?v=1', '/static/academy.css?v=6', '/static/academy-assessments.css?v=1', '/static/course-free-preview.css?v=1'])
+  usePageStyles([...styles, '/static/course-editor-theme.css?v=1', '/static/academy.css?v=6', '/static/academy-assessments.css?v=1', '/static/course-free-preview.css?v=2'])
   useDocumentPage({ title: `${workspace?.course.title || 'Курс'} · Академия — FinTalent` })
   useEffect(() => {
     let alive = true

@@ -19,11 +19,12 @@
 .course-free-preview-media iframe { aspect-ratio: 16 / 9; border: 0; }
 .course-free-preview-cta { background: #fff; border-top: 1px solid #dfe5ec; display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .8rem 1rem calc(.8rem + env(safe-area-inset-bottom)); }
 .course-free-preview-cta p { margin: 0; }
-.academy-preview-settings { border-top: 1px solid #dfe5ec; margin-block: 1rem; padding: 1rem; }
+.academy-preview-settings { background: #edf8f1; border: 1px solid #cfe7d7; border-radius: 12px; margin-block: 1rem; padding: 1rem; }
 .academy-preview-settings label { display: block; margin-block: .4rem; overflow-wrap: anywhere; }
 .academy-preview-label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.academy-preview-new { background: #d3efde; color: #176745; border-radius: 999px; padding: .2rem .45rem; font-size: .6875rem; font-weight: 700; }
 .academy-preview-info { min-width: 2rem; min-height: 2rem; background: transparent; border: 0; cursor: pointer; }
-.academy-preview-label [role=tooltip] { display: none; flex-basis: 100%; }
+.academy-preview-label [role=tooltip] { display: none; flex-basis: 100%; margin: 0; color: #7487a2; font-size: 13px; line-height: 1.9; overflow-wrap: anywhere; }
 .academy-preview-info:hover + [role=tooltip], .academy-preview-info:focus-visible + [role=tooltip], .academy-preview-label .is-visible { display: block; }
 .academy-preview-count { padding-inline: .75rem; }
 .academy-preview-badge { color: #176745; }
