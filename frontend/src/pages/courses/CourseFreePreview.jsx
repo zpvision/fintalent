@@ -7,12 +7,28 @@ import { Inline, Rich } from '../academy/LessonRenderer'
 import { styles } from './shared'
 import { previewAPI, previewPath, previewPricingPath, previewTracking } from './freePreviewPaths.mjs'
 
-export function FreePreviewLinks({ lessons, search, list = false }) {
+export function FreePreviewLinks({ lessons, search, onOpen, list = false }) {
   if (!lessons?.length) return null
-  const link = (lesson, showTitle = false) => <Link className="course-secondary" to={previewPath(lesson.id, search)}><span aria-hidden="true">▶</span> Смотреть бесплатно{showTitle && <span className="course-free-preview-title">{lesson.title}</span>}</Link>
+  const action = (lesson, content, className) => onOpen
+    ? <button className={className} type="button" onClick={() => onOpen(lesson)}>{content}</button>
+    : <Link className={className} to={previewPath(lesson.id, search)}>{content}</Link>
+  const link = (lesson, showTitle = false) => action(lesson, <><span aria-hidden="true">▶</span> Смотреть бесплатно{showTitle && <span className="course-free-preview-title">{lesson.title}</span>}</>, 'course-secondary')
   if (list) return <ul className="course-free-preview-links">{lessons.map(lesson => <li key={lesson.id}>{link(lesson, true)}</li>)}</ul>
   if (lessons.length === 1) return link(lessons[0])
-  return <details className="course-free-preview-picker"><summary className="course-secondary"><span aria-hidden="true">▶</span> Смотреть бесплатно</summary><ul className="course-free-preview-links">{lessons.map(lesson => <li key={lesson.id}><Link to={previewPath(lesson.id, search)}>{lesson.title}</Link></li>)}</ul></details>
+  return <details className="course-free-preview-picker"><summary className="course-secondary"><span aria-hidden="true">▶</span> Смотреть бесплатно</summary><ul className="course-free-preview-links">{lessons.map(lesson => <li key={lesson.id}>{action(lesson, lesson.title, onOpen ? 'course-secondary' : undefined)}</li>)}</ul></details>
+}
+
+export function FreePreviewMaterials({ materials, onPlaying }) {
+  if (!materials.length) return <p>В этом уроке пока нет материалов для просмотра.</p>
+  return materials.map((material, index) => {
+    if (material.type === 'text') return <section key={index}>{material.rich?.length ? <Rich blocks={material.rich} /> : <p><Inline html={material.text} /></p>}</section>
+    return <figure className="course-free-preview-media" key={index}>
+      {material.type === 'image' ? <img src={material.url} alt={material.caption || ''} loading="lazy" />
+        : material.type === 'embed' ? <iframe src={material.url} title="Видео урока" loading="lazy" allow="fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+          : <video src={material.url} controls playsInline preload="metadata" onPlaying={onPlaying} />}
+      {material.caption && <figcaption>{material.caption}</figcaption>}
+    </figure>
+  })
 }
 
 export default function CourseFreePreview() {
@@ -65,16 +81,7 @@ export default function CourseFreePreview() {
         <h1>{detail.title}</h1>
         {detail.description && <p>{detail.description}</p>}
       </header>
-      {detail.materials.map((material, index) => {
-        if (material.type === 'text') return <section key={index}>{material.rich?.length ? <Rich blocks={material.rich} /> : <p><Inline html={material.text} /></p>}</section>
-        return <figure className="course-free-preview-media" key={index}>
-          {material.type === 'image' ? <img src={material.url} alt={material.caption || ''} loading="lazy" />
-            : material.type === 'embed' ? <iframe src={material.url} title="Видео урока" loading="lazy" allow="fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-              : <video src={material.url} controls playsInline preload="metadata" onPlaying={() => record('play')} />}
-          {material.caption && <figcaption>{material.caption}</figcaption>}
-        </figure>
-      })}
-      {!detail.materials.length && <p>В этом уроке пока нет материалов для просмотра.</p>}
+      <FreePreviewMaterials materials={detail.materials} onPlaying={() => record('play')} />
       {siblings.length > 1 && <nav aria-label="Бесплатные уроки"><h2>Другие бесплатные уроки</h2><FreePreviewLinks lessons={siblings.filter(lesson => lesson.id !== id)} search={search} list /></nav>}
     </article>
     <footer className="course-free-preview-cta"><p>Выберите подходящий тариф и продолжите обучение</p><Link className="course-primary" to={previewPricingPath(detail.slug, search)} onClick={() => record('cta')}>Оставить заявку</Link></footer>

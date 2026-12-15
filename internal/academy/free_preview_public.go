@@ -28,6 +28,7 @@ type publicPreview struct {
 	program     int64
 	lessonKey   string
 	blocks      []Block
+	mediaBase   string
 }
 
 type publicPreviewBlock struct {
@@ -149,6 +150,10 @@ func (h *Handler) publicPreviewList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *publicPreview) materials() []publicPreviewBlock {
+	mediaBase := p.mediaBase
+	if mediaBase == "" {
+		mediaBase = "/api/public/course-previews/" + p.ID + "/media/"
+	}
 	out := make([]publicPreviewBlock, 0, len(p.blocks))
 	for _, b := range p.blocks {
 		item := publicPreviewBlock{Type: b.Type}
@@ -175,7 +180,7 @@ func (p *publicPreview) materials() []publicPreviewBlock {
 				item.Type = "embed"
 				item.URL, _ = publicVideoURL(b.Data.URL)
 			} else if b.Data.AssetID > 0 {
-				item.URL = "/api/public/course-previews/" + p.ID + "/media/" + strconv.FormatInt(b.Data.AssetID, 10)
+				item.URL = mediaBase + strconv.FormatInt(b.Data.AssetID, 10)
 			}
 			if item.URL == "" {
 				continue

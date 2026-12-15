@@ -49,6 +49,14 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/me') return signedIn ? json({ id: 42, full_name: 'Автор курса' }) : json({}, 401)
   if (pathname === '/api/courses/access') return json({ allowed: true })
   if (pathname === '/api/courses/view/fixture') return json(course)
+  if (pathname === '/api/courses/my/8') return json({ ...course, status: 'hidden' })
+  if (pathname === '/api/academy/courses/8/free-previews/landing') {
+    if (!signedIn) return json({}, 401)
+    return json(lessons.map(lesson => ({
+      ...lesson,
+      materials: [{ type: 'text', text: 'Материал для предпросмотра автора' }],
+    })))
+  }
   if (pathname === '/api/courses/referrals/visit') {
     if (slowReferral) await sleep(500)
     return json({ ok: true })
@@ -215,6 +223,18 @@ async function run() {
 
     signedIn = true
     await size(1366, 900)
+    const eventCount = events.length
+    await send('Page.navigate', { url: base + '/profile/courses/8/preview' })
+    await wait("document.querySelector('.course-hero .course-free-preview-picker')")
+    await wait("document.querySelectorAll('.course-tariff-with-preview').length === 2")
+    await wait("document.querySelectorAll('#program .course-free-preview-links button').length === 2")
+    await evaluate("document.querySelector('.course-hero .course-free-preview-picker').open = true")
+    await evaluate("document.querySelector('.course-hero .course-free-preview-picker li button').click()")
+    await wait("document.querySelector('dialog[open] .academy-lesson-renderer')?.textContent.includes('Материал для предпросмотра автора')")
+    assert.ok(await evaluate("location.pathname === '/profile/courses/8/preview'"))
+    assert.equal(events.length, eventCount)
+    await screenshot('author-landing-preview')
+
     await send('Page.navigate', { url: base + '/profile/courses/8/academy' })
     await wait("document.querySelectorAll('.academy-lesson-select').length === 4")
     await evaluate("document.querySelectorAll('.academy-lesson-select')[2].click()")

@@ -173,6 +173,10 @@ func (h *Handler) route(w http.ResponseWriter, r *http.Request) {
 		h.previewSettings(w, r, course, user)
 		return
 	}
+	if action == "free-previews" && len(parts) == 3 && parts[2] == "landing" {
+		h.ownerLandingPreviews(w, r, course, user)
+		return
+	}
 	if action == "free-previews" && len(parts) == 3 && parts[2] == "validate-videos" {
 		validatePreviewVideos(w, r)
 		return

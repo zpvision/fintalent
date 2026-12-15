@@ -369,4 +369,25 @@ func TestAcademyFreePreviewFinalAcceptancePostgres(t *testing.T) {
 	if err := json.Unmarshal(analytics.Body.Bytes(), &report); err != nil || report.Data.Opens != 2 || report.Data.Visitors != 1 {
 		t.Fatalf("anonymous views: %s (%v)", analytics.Body.String(), err)
 	}
+
+	exec(`UPDATE courses SET status='hidden' WHERE id=$1`, f.Course)
+	exec(`UPDATE academy_program_version_drafts SET content=jsonb_set(content,
+ '{modules,0,lessons,0,blocks,0,data,text}', '"Draft only"') WHERE version_id=$1`, f.Version)
+	private := fmt.Sprintf("/api/academy/courses/%d/free-previews/landing", f.Course)
+	request("GET", private, "", 401, nil, nil)
+	request("GET", private, "", 404, nil, map[string]string{"X-Test-User": strconv.FormatInt(f.Student, 10)})
+	request("GET", public, "", 404, nil, nil)
+	request("GET", public+"/media/1", "", 404, nil, nil)
+	if list := request("GET", "/api/public/course-previews/by-course/stage-e", "", 200, nil, nil); strings.TrimSpace(list.Body.String()) != "[]" {
+		t.Fatal("hidden course has a public preview", list.Body.String())
+	}
+	owner := map[string]string{"X-Test-User": strconv.FormatInt(f.Owner, 10)}
+	landing := request("GET", private, "", 200, nil, owner)
+	if body := landing.Body.String(); !strings.Contains(body, id) || !strings.Contains(body, `"text":"Text"`) || strings.Contains(body, "Draft only") {
+		t.Fatalf("unexpected owner preview: %s", body)
+	}
+	exec(`UPDATE academy_free_previews SET enabled=false WHERE id=$1`, id)
+	if list := request("GET", private, "", 200, nil, owner); strings.TrimSpace(list.Body.String()) != "[]" {
+		t.Fatal("disabled preview visible to owner", list.Body.String())
+	}
 }
