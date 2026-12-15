@@ -20,7 +20,7 @@ func academyStartupScripts() []academyStartupScript {
 		{"admin", academyAdminSchema}, {"publication_defaults", academyPublicationDefaultsSchema},
 		{"object_storage", academyObjectStorageSchema}, {"storage_owners", academyStorageOwnersSchema},
 		{"manual_payments", academyManualPaymentsSchema}, {"program_revisions", academyProgramRevisionsSchema},
-		{"default_automations", academyDefaultAutomationsSchema},
+		{"default_automations", academyDefaultAutomationsSchema}, {"free_previews", academyFreePreviewsSchema},
 	}
 }
 

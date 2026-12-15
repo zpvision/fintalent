@@ -135,7 +135,9 @@ func prepareAcademyDatabase(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	doneScript = startupTimer("database.academy.free_previews")
 	_, err = db.ExecContext(ctx, academyFreePreviewsSchema)
+	doneScript()
 	return err
 }
 func academyStorageRoot() string {
