@@ -78,7 +78,7 @@ export default function CourseFreePreview() {
   const { lesson: detail, failure, record } = usePublicPreviewLesson(id, { referral })
   const [siblings, setSiblings] = useState([])
   const slug = detail?.slug
-  usePageStyles([...styles, '/static/academy.css?v=6', '/static/course-free-preview.css?v=4'])
+  usePageStyles([...styles, '/static/academy.css?v=6', '/static/course-free-preview.css?v=5'])
   useDocumentPage({ title: detail ? `${detail.title} · ${detail.course_title} · FinTalent` : 'Ознакомительный урок · FinTalent' })
 
   useEffect(() => {

@@ -180,6 +180,7 @@ async function run() {
     await screenshot('landing-desktop')
     await evaluate("document.querySelector('.course-hero .course-preview-launch').click()")
     await wait("document.querySelector('dialog[open] .course-preview-viewers strong')?.textContent === '5'")
+    assert.ok(await evaluate("document.querySelector('dialog[open] .course-preview-navigation h3').textContent === 'Доступные уроки'"))
     assert.ok(await evaluate("document.querySelector('dialog[open] .course-preview-progress').textContent.includes('2 модуля и 9 уроков')"))
     assert.ok(await evaluate("!document.querySelector('dialog[open] input:checked') && document.querySelector('.course-preview-desktop-apply button').textContent === 'Выберите тариф'"))
     await evaluate("document.querySelectorAll('dialog[open] nav button')[1].click()")
@@ -191,6 +192,16 @@ async function run() {
       assert.ok(await evaluate("document.querySelector('dialog[open]').getBoundingClientRect().right <= innerWidth && document.documentElement.scrollWidth <= innerWidth"))
       if (width === 360) assert.ok(await evaluate(`document.querySelector('${apply}').getBoundingClientRect().bottom <= innerHeight`))
       await screenshot(width === 360 ? 'landing-dialog-mobile' : width === 880 ? 'landing-dialog-tablet' : 'landing-dialog-desktop')
+      const scroller = width === 360 ? '.course-preview-layout' : '.course-preview-lesson'
+      const point = await evaluate(`(() => {
+        const el = document.querySelector('${scroller}')
+        el.scrollTop = 0
+        const rect = el.getBoundingClientRect()
+        return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + 300) }
+      })()`)
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...point, deltaX: 0, deltaY: 400 })
+      await wait(`document.querySelector('${scroller}').scrollTop > 0`)
+      await evaluate(`document.querySelector('${scroller}').scrollTop = 0`)
       if (width === 360) {
         await evaluate(`document.querySelector('${apply}').click()`)
         await wait("document.activeElement.matches('dialog[open] .course-tariffs input')")

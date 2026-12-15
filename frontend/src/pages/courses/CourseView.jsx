@@ -44,7 +44,7 @@ export default function CourseView({ preview = false, admin = false }) {
   const previewTariffId = query.get('preview_tariff')
   const [selectedTariff, setSelectedTariff] = useState(chooseTariff ? -1 : 0), [interestBusy, setInterestBusy] = useState(false), visitRequest = useRef(Promise.resolve(true))
   const { id, slug } = useParams(), [course, setCourse] = useState(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [active, setActive] = useState('about')
-  usePageStyles([...styles, '/static/course-program-view.css?v=1', '/static/course-view-theme.css?v=1', '/static/vacancy-publish-success.css?v=1', '/static/course-interest-success.css?v=1', '/static/course-contact.css?v=1', '/static/course-free-preview.css?v=4', '/static/academy.css?v=6'])
+  usePageStyles([...styles, '/static/course-program-view.css?v=1', '/static/course-view-theme.css?v=1', '/static/vacancy-publish-success.css?v=1', '/static/course-interest-success.css?v=1', '/static/course-contact.css?v=1', '/static/course-free-preview.css?v=5', '/static/academy.css?v=6'])
   useDocumentPage({ title: `${course?.title || 'Курс'} — FinTalent` })
   useEffect(() => {
     setInterestSuccess(false); setContactOpen(false); setContactError('')

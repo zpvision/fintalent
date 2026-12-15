@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import AcademyDialog from '../academy/AcademyDialog'
 import Icon from '../../components/Icon'
 import CourseTariffs, { hasTariffs } from './CourseTariffs'
@@ -13,7 +13,8 @@ const lessonLabels = { one: 'урок', few: 'урока', many: 'уроков' 
 export default function CoursePreviewDialog({ course, lessons, initialLesson, author, visitRequest, busy, onApply, close }) {
   const [active, setActive] = useState(initialLesson.id)
   const [selectedTariff, setSelectedTariff] = useState(-1)
-  const heading = useRef(null)
+  const lessonsHeading = useId()
+  const layout = useRef(null)
   const article = useRef(null)
   const offer = useRef(null)
   const publicLesson = usePublicPreviewLesson(author ? null : active, { visitRequest, overview: true })
@@ -25,7 +26,7 @@ export default function CoursePreviewDialog({ course, lessons, initialLesson, au
   useEffect(() => {
     if (!detail) return
     article.current.scrollTop = 0
-    heading.current?.scrollIntoView({ block: 'nearest' })
+    layout.current.scrollTop = 0
   }, [detail])
 
   function apply() {
@@ -42,9 +43,10 @@ export default function CoursePreviewDialog({ course, lessons, initialLesson, au
   </button>
 
   return <AcademyDialog title="Бесплатные ознакомительные уроки" className="course-page course-preview-dialog" close={close}>
-    <div className="course-preview-layout">
+    <div ref={layout} className="course-preview-layout">
       <aside className="course-preview-sidebar">
-        <nav className="course-preview-navigation" aria-label="Бесплатные уроки">
+        <nav className="course-preview-navigation" aria-labelledby={lessonsHeading}>
+          <h3 id={lessonsHeading}>Доступные уроки</h3>
           <ul>{lessons.map(lesson => <li key={lesson.id}>
             <button type="button" aria-current={lesson.id === active ? 'true' : undefined} onClick={() => setActive(lesson.id)}>
               <span className="course-preview-play"><Icon name="video" /></span>
@@ -68,9 +70,9 @@ export default function CoursePreviewDialog({ course, lessons, initialLesson, au
           {overview && <p className="course-preview-viewers"><Icon name="users" /><span>Просмотрели бесплатные уроки: <strong>{number.format(overview.viewers)}</strong></span></p>}
         </div>
       </aside>
-      <article ref={article} className="course-preview-lesson academy-lesson-renderer" aria-label="Материалы урока">
+      <article ref={article} className="course-preview-lesson academy-lesson-renderer" aria-label="Материалы урока" tabIndex={0}>
         {detail ? <>
-          <header ref={heading}><p>{course.title}</p><h3>{detail.title}</h3>{detail.description && <p>{detail.description}</p>}</header>
+          <header><p>{course.title}</p><h3>{detail.title}</h3>{detail.description && <p>{detail.description}</p>}</header>
           <FreePreviewMaterials key={detail.id} materials={detail.materials} onPlaying={author ? undefined : () => publicLesson.record('play')} />
         </> : publicLesson.failure
           ? <p role="status">{publicLesson.failure.status === 404 ? 'Этот ознакомительный урок больше недоступен.' : 'Не удалось загрузить урок.'}</p>
