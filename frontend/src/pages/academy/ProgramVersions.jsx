@@ -4,7 +4,7 @@ import AcademyDialog from './AcademyDialog'
 import Icon from '../../components/Icon'
 import { useNavigate } from 'react-router-dom'
 
-export default function ProgramVersions({ courseID, program, flush, select, disabled, report, notice, onBusy }) {
+export default function ProgramVersions({ courseID, program, freePreviewCount, flush, select, disabled, report, notice, onBusy }) {
  const navigate=useNavigate()
  const [help,setHelp]=useState(false)
  const [versions,setVersions]=useState([]),[busy,setBusy]=useState(false),[plan,setPlan]=useState(null),[creating,setCreating]=useState(false),[source,setSource]=useState(''),[history,setHistory]=useState(null)
@@ -21,7 +21,17 @@ export default function ProgramVersions({ courseID, program, flush, select, disa
  function historyReplace(url){window.history.replaceState(window.history.state,'',url)}
  const locked=disabled||busy
  return <section className="academy-version-panel" aria-label="Версии программы">
-  <div><small>ПРОГРАММА КУРСА</small><h2>{active?`Версия ${active.number}`:'Первая версия программы'}</h2><p>{active?.published_at?`Опубликована ${new Date(active.published_at).toLocaleString('ru-RU')}`:'Ещё не опубликована'} · Потоков: {active?.cohorts||0} · Зачислений: {active?.students||0}</p><span className="academy-version-status">{active?.unpublished_changes||!program.version_id?'Есть неопубликованные изменения':'Все изменения опубликованы'}</span></div>
+  <div>
+   <small>ПРОГРАММА КУРСА</small>
+   <h2>{active ? `Версия ${active.number}` : 'Первая версия программы'}</h2>
+   <p className="academy-version-summary">
+    {active?.published_at ? `Опубликована ${new Date(active.published_at).toLocaleString('ru-RU')}` : 'Ещё не опубликована'}
+    {' · Потоков: '}{active?.cohorts || 0}
+    {' · Зачислений: '}{active?.students || 0}
+    {freePreviewCount != null && ` · Бесплатных уроков: ${freePreviewCount}`}
+   </p>
+   <span className="academy-version-status">{active?.unpublished_changes || !program.version_id ? 'Есть неопубликованные изменения' : 'Все изменения опубликованы'}</span>
+  </div>
   <div className="academy-version-actions">
    {!!versions.length&&<label className="course-field"><span className="academy-version-label">Редактировать версию<button type="button" className="academy-version-help" aria-label="Зачем нужны версии программы" onClick={()=>setHelp(true)}>?</button></span><select aria-label="Версия программы" value={program.version_id||''} disabled={locked} onChange={e=>run(()=>choose(e.target.value))}>{!program.version_id&&<option value="">Выберите версию</option>}{versions.map(v=><option key={v.id} value={v.id}>Версия {v.number}{v.unpublished_changes?' · есть изменения':''}</option>)}</select></label>}
    <button className="course-secondary" type="button" disabled={locked} onClick={()=>{setSource(String(active?.published_at?active.id:versions.find(v=>v.published_at)?.id||0));setCreating(true)}}>Создать новую версию</button>

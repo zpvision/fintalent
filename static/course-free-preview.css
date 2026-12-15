@@ -28,6 +28,7 @@
 .academy-preview-info:hover + [role=tooltip], .academy-preview-info:focus-visible + [role=tooltip], .academy-preview-label .is-visible { display: block; }
 .academy-preview-count { padding-inline: .75rem; }
 .academy-preview-badge { color: #176745; }
+.academy-version-panel .academy-version-summary { color: #176745; }
 @media (max-width: 600px) {
   .course-free-preview-cta p { display: none; }
   .course-free-preview-cta .course-primary { width: 100%; text-align: center; }
